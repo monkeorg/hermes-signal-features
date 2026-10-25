@@ -10,7 +10,7 @@ DM = "+15550001111"
 
 @pytest.fixture(autouse=True)
 def _reset_signal_scheduler():
-    from gateway.platforms.signal_rate_limit import _reset_scheduler
+    from plugins.platforms.signal.signal_rate_limit import _reset_scheduler
     _reset_scheduler()
     yield
     _reset_scheduler()
@@ -19,7 +19,7 @@ def _reset_signal_scheduler():
 def _adapter(monkeypatch, **extra):
     monkeypatch.setenv("SIGNAL_GROUP_ALLOWED_USERS", "*")
     monkeypatch.delenv("SIGNAL_AUTO_REACT", raising=False)
-    from gateway.platforms.signal import SignalAdapter
+    from plugins.platforms.signal.adapter import SignalAdapter
     config = PlatformConfig()
     config.enabled = True
     config.extra = {"http_url": "http://localhost:8080", "account": "+15559998888", **extra}
@@ -45,7 +45,7 @@ class TestBareEmojiSafetyNet:
     @pytest.mark.parametrize("text,ok", [("👍", True), ("  😂 \n", True), ("❤️", True), ("👍🏽", True),
                                          ("ok", False), ("👍 ok", False), (":)", False), ("...", False), ("", False)])
     def test_detect(self, text, ok):
-        from gateway.platforms.signal import _is_bare_emoji_reply
+        from plugins.platforms.signal.adapter import _is_bare_emoji_reply
         assert _is_bare_emoji_reply(text) is ok
 
     @pytest.mark.asyncio

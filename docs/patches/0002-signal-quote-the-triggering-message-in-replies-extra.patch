@@ -16,15 +16,15 @@ send is retried without the quote so the reply is never lost.
 Inbound messages now set MessageEvent.message_id (the Signal timestamp) as
 the reply anchor. Env fallback: SIGNAL_QUOTE_REPLIES.
 ---
- gateway/platforms/signal.py                |  68 ++++++++++
+ plugins/platforms/signal/adapter.py                |  68 ++++++++++
  tests/gateway/test_signal_quote_replies.py | 143 +++++++++++++++++++++
  2 files changed, 211 insertions(+)
  create mode 100644 tests/gateway/test_signal_quote_replies.py
 
-diff --git a/gateway/platforms/signal.py b/gateway/platforms/signal.py
+diff --git a/plugins/platforms/signal/adapter.py b/plugins/platforms/signal/adapter.py
 index 11b83e655f..800f7e976d 100644
---- a/gateway/platforms/signal.py
-+++ b/gateway/platforms/signal.py
+--- a/plugins/platforms/signal/adapter.py
++++ b/plugins/platforms/signal/adapter.py
 @@ -63,6 +63,11 @@ _SKIP_IMAGE_LOG = {
      "oversize": lambda url, detail: ("Signal: image too large (%d bytes), skipping %s", detail, url)}
  _QUOTE_AUTHOR_KEYS = (
@@ -176,7 +176,7 @@ index 0000000000..c6711c791e
 +
 +@pytest.fixture(autouse=True)
 +def _reset_signal_scheduler():
-+    from gateway.platforms.signal_rate_limit import _reset_scheduler
++    from plugins.platforms.signal.signal_rate_limit import _reset_scheduler
 +    _reset_scheduler()
 +    yield
 +    _reset_scheduler()
@@ -185,7 +185,7 @@ index 0000000000..c6711c791e
 +def _adapter(monkeypatch, **extra):
 +    monkeypatch.setenv("SIGNAL_GROUP_ALLOWED_USERS", "*")
 +    monkeypatch.delenv("SIGNAL_QUOTE_REPLIES", raising=False)
-+    from gateway.platforms.signal import SignalAdapter
++    from plugins.platforms.signal.adapter import SignalAdapter
 +    config = PlatformConfig()
 +    config.enabled = True
 +    config.extra = {"http_url": "http://localhost:8080", "account": "+15559998888", **extra}
@@ -210,7 +210,7 @@ index 0000000000..c6711c791e
 +        (None, "groups"), ("", "groups"), ("groups", "groups"), ("ALWAYS", "always"), ("never", "never"),
 +        (True, "always"), (False, "never"), ("off", "never"), ("bogus", "groups")])
 +    def test_parse(self, raw, expected):
-+        from gateway.platforms.signal import _parse_quote_policy
++        from plugins.platforms.signal.adapter import _parse_quote_policy
 +        assert _parse_quote_policy(raw) == expected
 +
 +    def test_config_key_and_default(self, monkeypatch):

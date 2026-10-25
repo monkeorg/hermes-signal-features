@@ -14,13 +14,13 @@ the bot in a group.
 
 Env fallback: SIGNAL_MENTION_PATTERNS.
 ---
- gateway/platforms/signal.py | 13 +++++++++++--
+ plugins/platforms/signal/adapter.py | 13 +++++++++++--
  1 file changed, 11 insertions(+), 2 deletions(-)
 
-diff --git a/gateway/platforms/signal.py b/gateway/platforms/signal.py
+diff --git a/plugins/platforms/signal/adapter.py b/plugins/platforms/signal/adapter.py
 index 2430ae2814..11b83e655f 100644
---- a/gateway/platforms/signal.py
-+++ b/gateway/platforms/signal.py
+--- a/plugins/platforms/signal/adapter.py
++++ b/plugins/platforms/signal/adapter.py
 @@ -30,7 +30,7 @@ from gateway.platforms.base import (
      cache_audio_from_bytes_async, cache_document_from_bytes_async, cache_image_from_url, utf16_len,
  )

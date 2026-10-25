@@ -10,7 +10,7 @@ DM = "+15550001111"
 
 @pytest.fixture(autouse=True)
 def _reset_signal_scheduler():
-    from gateway.platforms.signal_rate_limit import _reset_scheduler
+    from plugins.platforms.signal.signal_rate_limit import _reset_scheduler
     _reset_scheduler()
     yield
     _reset_scheduler()
@@ -19,7 +19,7 @@ def _reset_signal_scheduler():
 def _adapter(monkeypatch, **extra):
     monkeypatch.setenv("SIGNAL_GROUP_ALLOWED_USERS", "*")
     monkeypatch.delenv("SIGNAL_AUTO_REACT", raising=False)
-    from gateway.platforms.signal import SignalAdapter
+    from plugins.platforms.signal.adapter import SignalAdapter
     config = PlatformConfig()
     config.enabled = True
     config.extra = {"http_url": "http://localhost:8080", "account": "+15559998888", **extra}
@@ -50,11 +50,11 @@ class TestTokenParsing:
         ("no token [[react:👍]]", None, "no token [[react:👍]]"),
         ("plain", None, "plain")])
     def test_split(self, text, token, rest):
-        from gateway.platforms.signal import _split_react_token
+        from plugins.platforms.signal.adapter import _split_react_token
         assert _split_react_token(text) == (token, rest)
 
     def test_emoji_validation(self):
-        from gateway.platforms.signal import _is_reaction_emoji
+        from plugins.platforms.signal.adapter import _is_reaction_emoji
         assert _is_reaction_emoji("👍") and _is_reaction_emoji("❤️")
         assert not _is_reaction_emoji("thumbsup") and not _is_reaction_emoji("") and not _is_reaction_emoji("a👍")
 

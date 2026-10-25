@@ -9,15 +9,15 @@ reaction on that message instead of a chat message. Only active with
 platforms.signal.extra.auto_react: true; falls back to plain text if the
 reaction cannot be delivered.
 ---
- gateway/platforms/signal.py                   | 12 ++++
+ plugins/platforms/signal/adapter.py                   | 12 ++++
  tests/gateway/test_signal_react_emoji_only.py | 70 +++++++++++++++++++
  2 files changed, 82 insertions(+)
  create mode 100644 tests/gateway/test_signal_react_emoji_only.py
 
-diff --git a/gateway/platforms/signal.py b/gateway/platforms/signal.py
+diff --git a/plugins/platforms/signal/adapter.py b/plugins/platforms/signal/adapter.py
 index 2523641888..b3c9b95e58 100644
---- a/gateway/platforms/signal.py
-+++ b/gateway/platforms/signal.py
+--- a/plugins/platforms/signal/adapter.py
++++ b/plugins/platforms/signal/adapter.py
 @@ -194,6 +194,13 @@ def _is_reaction_emoji(token: str) -> bool:
      return bool(token) and len(token) <= 16 and not re.search(r"[A-Za-z0-9]", token)
  
@@ -62,7 +62,7 @@ index 0000000000..1c23653d07
 +
 +@pytest.fixture(autouse=True)
 +def _reset_signal_scheduler():
-+    from gateway.platforms.signal_rate_limit import _reset_scheduler
++    from plugins.platforms.signal.signal_rate_limit import _reset_scheduler
 +    _reset_scheduler()
 +    yield
 +    _reset_scheduler()
@@ -71,7 +71,7 @@ index 0000000000..1c23653d07
 +def _adapter(monkeypatch, **extra):
 +    monkeypatch.setenv("SIGNAL_GROUP_ALLOWED_USERS", "*")
 +    monkeypatch.delenv("SIGNAL_AUTO_REACT", raising=False)
-+    from gateway.platforms.signal import SignalAdapter
++    from plugins.platforms.signal.adapter import SignalAdapter
 +    config = PlatformConfig()
 +    config.enabled = True
 +    config.extra = {"http_url": "http://localhost:8080", "account": "+15559998888", **extra}
@@ -97,7 +97,7 @@ index 0000000000..1c23653d07
 +    @pytest.mark.parametrize("text,ok", [("👍", True), ("  😂 \n", True), ("❤️", True), ("👍🏽", True),
 +                                         ("ok", False), ("👍 ok", False), (":)", False), ("...", False), ("", False)])
 +    def test_detect(self, text, ok):
-+        from gateway.platforms.signal import _is_bare_emoji_reply
++        from plugins.platforms.signal.adapter import _is_bare_emoji_reply
 +        assert _is_bare_emoji_reply(text) is ok
 +
 +    @pytest.mark.asyncio

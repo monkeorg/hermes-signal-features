@@ -9,7 +9,7 @@ DM = "+15550001111"
 
 @pytest.fixture(autouse=True)
 def _reset_signal_scheduler():
-    from gateway.platforms.signal_rate_limit import _reset_scheduler
+    from plugins.platforms.signal.signal_rate_limit import _reset_scheduler
     _reset_scheduler()
     yield
     _reset_scheduler()
@@ -18,7 +18,7 @@ def _reset_signal_scheduler():
 def _adapter(monkeypatch, **extra):
     monkeypatch.setenv("SIGNAL_GROUP_ALLOWED_USERS", "*")
     monkeypatch.delenv("SIGNAL_QUOTE_REPLIES", raising=False)
-    from gateway.platforms.signal import SignalAdapter
+    from plugins.platforms.signal.adapter import SignalAdapter
     config = PlatformConfig()
     config.enabled = True
     config.extra = {"http_url": "http://localhost:8080", "account": "+15559998888", **extra}
@@ -43,7 +43,7 @@ class TestQuotePolicyParsing:
         (None, "groups"), ("", "groups"), ("groups", "groups"), ("ALWAYS", "always"), ("never", "never"),
         (True, "always"), (False, "never"), ("off", "never"), ("bogus", "groups")])
     def test_parse(self, raw, expected):
-        from gateway.platforms.signal import _parse_quote_policy
+        from plugins.platforms.signal.adapter import _parse_quote_policy
         assert _parse_quote_policy(raw) == expected
 
     def test_config_key_and_default(self, monkeypatch):

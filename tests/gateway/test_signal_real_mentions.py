@@ -16,7 +16,7 @@ OUTSIDER_UUID = "33333333-3333-4333-8333-333333333333"
 
 @pytest.fixture(autouse=True)
 def _reset_signal_scheduler():
-    from gateway.platforms.signal_rate_limit import _reset_scheduler
+    from plugins.platforms.signal.signal_rate_limit import _reset_scheduler
     _reset_scheduler()
     yield
     _reset_scheduler()
@@ -25,7 +25,7 @@ def _reset_signal_scheduler():
 def _adapter(monkeypatch, **extra):
     monkeypatch.setenv("SIGNAL_GROUP_ALLOWED_USERS", "*")
     monkeypatch.delenv("SIGNAL_REAL_MENTIONS", raising=False)
-    from gateway.platforms.signal import SignalAdapter
+    from plugins.platforms.signal.adapter import SignalAdapter
     config = PlatformConfig()
     config.enabled = True
     config.extra = {"http_url": "http://localhost:8080", "account": BOT, "real_mentions": True, **extra}
@@ -63,7 +63,7 @@ def _send(adapter, text, chat=GROUP, reply_to=None):
 
 class TestConfig:
     def test_default_off_and_keys(self, monkeypatch):
-        from gateway.platforms.signal import SignalAdapter
+        from plugins.platforms.signal.adapter import SignalAdapter
         a = _adapter(monkeypatch, real_mentions=None)
         assert a.real_mentions is False
         assert _adapter(monkeypatch).real_mentions is True
@@ -74,7 +74,7 @@ class TestConfig:
     def test_env_fallback(self, monkeypatch):
         a = _adapter(monkeypatch, real_mentions=None)
         monkeypatch.setenv("SIGNAL_REAL_MENTIONS", "true")
-        from gateway.platforms.signal import SignalAdapter
+        from plugins.platforms.signal.adapter import SignalAdapter
         cfg = PlatformConfig()
         cfg.extra = {"http_url": "http://x", "account": BOT}
         assert SignalAdapter(cfg).real_mentions is True
