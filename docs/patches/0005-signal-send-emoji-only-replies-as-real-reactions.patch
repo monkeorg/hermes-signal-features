@@ -1,7 +1,7 @@
-From 8fea1ad81f8ce72d1f19c2051033b12efdb03df3 Mon Sep 17 00:00:00 2001
+From 628458860ce8f551d61434cf99d6187b02931ddc Mon Sep 17 00:00:00 2001
 From: ZetOmega <70434161+ZetOmega@users.noreply.github.com>
 Date: Sat, 10 Oct 2026 17:33:05 +0200
-Subject: [PATCH] signal: send emoji-only replies as real reactions
+Subject: [PATCH 5/6] signal: send emoji-only replies as real reactions
 
 Safety net for auto_react: a reply that consists of nothing but one short
 emoji run (e.g. a thumbs-up) and answers a known message is sent as a Signal
@@ -9,13 +9,13 @@ reaction on that message instead of a chat message. Only active with
 platforms.signal.extra.auto_react: true; falls back to plain text if the
 reaction cannot be delivered.
 ---
- plugins/platforms/signal/adapter.py                   | 12 ++++
+ plugins/platforms/signal/adapter.py           | 12 ++++
  tests/gateway/test_signal_react_emoji_only.py | 70 +++++++++++++++++++
  2 files changed, 82 insertions(+)
  create mode 100644 tests/gateway/test_signal_react_emoji_only.py
 
 diff --git a/plugins/platforms/signal/adapter.py b/plugins/platforms/signal/adapter.py
-index 2523641888..b3c9b95e58 100644
+index 656c29b22b..70440d5c0f 100644
 --- a/plugins/platforms/signal/adapter.py
 +++ b/plugins/platforms/signal/adapter.py
 @@ -194,6 +194,13 @@ def _is_reaction_emoji(token: str) -> bool:
@@ -32,7 +32,7 @@ index 2523641888..b3c9b95e58 100644
  def _is_signal_service_id(value: str) -> bool:
      """Return True if *value* already looks like a Signal service identifier (PNI:/u: prefix or UUID)."""
      if not value:
-@@ -918,6 +925,11 @@ class SignalAdapter(BasePlatformAdapter):
+@@ -928,6 +935,11 @@ class SignalAdapter(BasePlatformAdapter):
          """Send a text message with native Signal formatting."""
          await self._stop_typing_indicator(chat_id)
          token, content = _split_react_token(content)
@@ -46,7 +46,7 @@ index 2523641888..b3c9b95e58 100644
                  if not await self._react_to_trigger(chat_id, token, reply_to):
 diff --git a/tests/gateway/test_signal_react_emoji_only.py b/tests/gateway/test_signal_react_emoji_only.py
 new file mode 100644
-index 0000000000..1c23653d07
+index 0000000000..d53759accf
 --- /dev/null
 +++ b/tests/gateway/test_signal_react_emoji_only.py
 @@ -0,0 +1,70 @@

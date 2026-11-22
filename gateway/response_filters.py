@@ -35,6 +35,9 @@ INTERNAL_NOTIFICATION_DISPLAY_KIND = "internal_notification"
 # display_text) persists as that row kind instead of internal_notification.
 PRODUCER_NOTICE_DISPLAY_KINDS = frozenset({"process_complete", "async_delegation_complete"})
 MACHINERY_DISPLAY_KINDS = frozenset({INTERNAL_NOTIFICATION_DISPLAY_KIND, *PRODUCER_NOTICE_DISPLAY_KINDS})
+# Loop exit the agent stamps when a machinery turn ends with the model adding nothing
+# (agent/turn_empty_response.py NOTIFICATION_NO_REPLY_EXIT mirrors this; agent/ cannot import gateway/).
+NOTIFICATION_NO_REPLY_EXIT = "notification_no_reply"
 # What a gateway producer's card may name (a liveness tick names internal_notification for its CLI
 # receipt). Closed, and kept apart from the silence set above so a kind added there never becomes
 # nameable; never a client-chosen presentation such as ``hidden``.
@@ -167,8 +170,21 @@ def is_autonomous_silence_response(response: Any) -> bool:
 
 
 def is_intentional_silence_agent_result(agent_result: dict | None, response: Any) -> bool:
-    """Silence markers suppress delivery only for successful agent turns."""
-    return isinstance(agent_result, dict) and not agent_result.get("failed") and is_intentional_silence_response(response)
+    """Silence markers suppress delivery only for successful agent turns.
+
+    The loop's quiet exit on a runtime-notification turn (``notification_no_reply``:
+    the model was handed a completion/delegation notice and added nothing) counts as
+    intentional silence too, and only ever with no text to deliver;
+    ``silence_allowed`` still gates it by turn kind at the delivery seam, so a human
+    turn that somehow carried the reason gets a visible fallback instead of a drop.
+    """
+    if not (isinstance(agent_result, dict) and not agent_result.get("failed")):
+        return False
+    if is_intentional_silence_response(response):
+        return True
+    return agent_result.get("turn_exit_reason") == NOTIFICATION_NO_REPLY_EXIT and not (
+        isinstance(response, str) and response.strip()
+    )
 
 
 def display_kind_for_event(event: Any) -> str | None:
@@ -224,16 +240,16 @@ def is_machinery_display_kind(display_kind: Any) -> bool:
 
 
 def _warn_on_unexpected_silence() -> bool:
-    """Local patch (quiet-silence): config ``gateway.warn_on_unexpected_silence`` (default False).
+    """Config ``gateway.warn_on_unexpected_silence`` (default True = upstream behaviour).
 
     When False a bare silence marker (NO_REPLY / [SILENT]) stays silent on every turn; no
-    "model returned only a silence marker" warning is sent. Fail-open to quiet on any error."""
+    "model returned only a silence marker" warning is sent. Config errors keep the default."""
     try:
         from gateway.run import _load_gateway_config
         gw = (_load_gateway_config() or {}).get("gateway")
-        return isinstance(gw, dict) and gw.get("warn_on_unexpected_silence") is True
+        return not (isinstance(gw, dict) and gw.get("warn_on_unexpected_silence") is False)
     except Exception:
-        return False
+        return True
 
 
 def silence_allowed(
@@ -247,7 +263,7 @@ def silence_allowed(
     """
     if is_machinery_display_kind(display_kind) or reply_expected is False:
         return True
-    if not _warn_on_unexpected_silence():  # local patch quiet-silence
+    if not _warn_on_unexpected_silence():  # gateway.warn_on_unexpected_silence: false
         return True
     return (allow_silence is True and isinstance(agent_result, dict)
             and not any(agent_result.get(k) for k in ("failed", "partial", "interrupted", "error"))

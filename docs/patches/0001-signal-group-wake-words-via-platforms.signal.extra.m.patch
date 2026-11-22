@@ -1,7 +1,7 @@
-From 2cf974682f2246d33d627082e4cecacd9163c165 Mon Sep 17 00:00:00 2001
+From f1b52756d651a4cf15def38c8149af7404f7c64f Mon Sep 17 00:00:00 2001
 From: ZetOmega <70434161+ZetOmega@users.noreply.github.com>
 Date: Sat, 10 Oct 2026 17:33:05 +0200
-Subject: [PATCH] signal: group wake words via
+Subject: [PATCH 1/6] signal: group wake words via
  platforms.signal.extra.mention_patterns
 
 Add wake-word support for Signal groups.
@@ -18,7 +18,7 @@ Env fallback: SIGNAL_MENTION_PATTERNS.
  1 file changed, 11 insertions(+), 2 deletions(-)
 
 diff --git a/plugins/platforms/signal/adapter.py b/plugins/platforms/signal/adapter.py
-index 2430ae2814..11b83e655f 100644
+index 36621588de..1d26fc86a5 100644
 --- a/plugins/platforms/signal/adapter.py
 +++ b/plugins/platforms/signal/adapter.py
 @@ -30,7 +30,7 @@ from gateway.platforms.base import (
@@ -30,7 +30,7 @@ index 2430ae2814..11b83e655f 100644
  from gateway.platforms.helpers import cancel_task
  from gateway.platforms.media_cache import mime_for_ext
  from tools.audio_container import CONTAINER_TO_EXT, sniff_container
-@@ -195,6 +195,11 @@ class SignalAdapter(BasePlatformAdapter):
+@@ -197,6 +197,11 @@ class SignalAdapter(BasePlatformAdapter):
          _rm_cfg = extra.get("require_mention")
          self.require_mention = (bool(_rm_cfg) if _rm_cfg is not None
                                  else (_sig_secret("SIGNAL_REQUIRE_MENTION", "false") or "false").lower() in TRUTHY_STRINGS)
@@ -42,7 +42,7 @@ index 2430ae2814..11b83e655f 100644
          self.dm_allow_from = set(_parse_comma_list(_sig_secret("SIGNAL_ALLOWED_USERS", "*")))
          self.client: Optional[httpx.AsyncClient] = None
          self._sse_task: Optional[asyncio.Task] = None
-@@ -380,7 +385,11 @@ class SignalAdapter(BasePlatformAdapter):
+@@ -382,7 +387,11 @@ class SignalAdapter(BasePlatformAdapter):
              mentioned_in_text = account_norm and (f"@{account_norm}" in (text or ""))
              mentioned_in_metadata = any(account_norm in (m.get("number"), m.get("uuid"))
                                          for m in (data_message.get("mentions") or []))

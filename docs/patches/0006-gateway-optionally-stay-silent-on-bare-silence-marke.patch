@@ -1,7 +1,7 @@
-From 302db49b7d26299e54fbb7661879b3e2724b9154 Mon Sep 17 00:00:00 2001
+From 2356ecf7fabb1adf98ffbfa501acab382b413982 Mon Sep 17 00:00:00 2001
 From: ZetOmega <70434161+ZetOmega@users.noreply.github.com>
 Date: Sat, 10 Oct 2026 17:43:40 +0200
-Subject: [PATCH] gateway: optionally stay silent on bare silence markers
+Subject: [PATCH 6/6] gateway: optionally stay silent on bare silence markers
  (gateway.warn_on_unexpected_silence)
 
 Upstream sends a "model returned only a silence marker" warning when the model
@@ -14,40 +14,40 @@ which keeps the upstream behaviour unchanged. Set it to false to let a bare
 silence marker stay silent on every turn. Config errors fall back to the
 default.
 ---
- gateway/response_filters.py         | 16 ++++++++++++-
+ gateway/response_filters.py         | 15 ++++++++++++
  tests/gateway/test_quiet_silence.py | 37 +++++++++++++++++++++++++++++
- 2 files changed, 52 insertions(+), 1 deletion(-)
+ 2 files changed, 52 insertions(+)
  create mode 100644 tests/gateway/test_quiet_silence.py
 
 diff --git a/gateway/response_filters.py b/gateway/response_filters.py
-index ff17a9c8ce..2c19c570a8 100644
+index f0b8cd5c59..1d75554ca8 100644
 --- a/gateway/response_filters.py
 +++ b/gateway/response_filters.py
-@@ -223,6 +223,19 @@ def is_machinery_display_kind(display_kind: Any) -> bool:
+@@ -239,6 +239,19 @@ def is_machinery_display_kind(display_kind: Any) -> bool:
      return display_kind in MACHINERY_DISPLAY_KINDS
  
  
 +def _warn_on_unexpected_silence() -> bool:
-+    """Local patch (quiet-silence): config ``gateway.warn_on_unexpected_silence`` (default False).
++    """Config ``gateway.warn_on_unexpected_silence`` (default True = upstream behaviour).
 +
 +    When False a bare silence marker (NO_REPLY / [SILENT]) stays silent on every turn; no
-+    "model returned only a silence marker" warning is sent. Fail-open to quiet on any error."""
++    "model returned only a silence marker" warning is sent. Config errors keep the default."""
 +    try:
 +        from gateway.run import _load_gateway_config
 +        gw = (_load_gateway_config() or {}).get("gateway")
-+        return isinstance(gw, dict) and gw.get("warn_on_unexpected_silence") is True
++        return not (isinstance(gw, dict) and gw.get("warn_on_unexpected_silence") is False)
 +    except Exception:
-+        return False
++        return True
 +
 +
  def silence_allowed(
      display_kind: Any, reply_expected: Optional[bool] = None, *,
      allow_silence: Optional[bool] = None, agent_result: Optional[dict] = None,
-@@ -234,6 +247,8 @@ def silence_allowed(
+@@ -250,6 +263,8 @@ def silence_allowed(
      """
      if is_machinery_display_kind(display_kind) or reply_expected is False:
          return True
-+    if not _warn_on_unexpected_silence():  # local patch quiet-silence
++    if not _warn_on_unexpected_silence():  # gateway.warn_on_unexpected_silence: false
 +        return True
      return (allow_silence is True and isinstance(agent_result, dict)
              and not any(agent_result.get(k) for k in ("failed", "partial", "interrupted", "error"))
@@ -95,3 +95,6 @@ index 0000000000..a44434ac53
 +
 +    monkeypatch.setattr(run, "_load_gateway_config", boom)
 +    assert rf.silence_allowed(None, None) is False
+-- 
+2.43.0
+

@@ -129,8 +129,10 @@ class TestReactInsteadOfText:
 class TestCompletionSwap:
     def _event(self, adapter, chat_id, ts):
         source = adapter.build_source(chat_id=chat_id, chat_type="dm", user_id=DM, user_name="T")
-        return MessageEvent(source=source, text="x", message_id=str(ts),
-                            raw_message={"sender": DM, "timestamp_ms": ts})
+        event = MessageEvent(source=source, text="x", message_id=str(ts),
+                             raw_message={"sender": DM, "timestamp_ms": ts})
+        event._signal_eyes_sent = True  # the swap only runs for a 👀 actually sent (upstream >= v0.23.3)
+        return event
 
     @pytest.mark.asyncio
     async def test_checkmark_does_not_overwrite_agent_reaction(self, monkeypatch):

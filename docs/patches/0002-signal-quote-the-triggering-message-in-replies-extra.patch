@@ -1,7 +1,7 @@
-From 9a1451617a7d2bc5356cdfdb9fb07f9c252853a4 Mon Sep 17 00:00:00 2001
+From 01e2d532c484488651ba8e0f62d9fe137e30f23d Mon Sep 17 00:00:00 2001
 From: ZetOmega <70434161+ZetOmega@users.noreply.github.com>
 Date: Sat, 10 Oct 2026 17:33:05 +0200
-Subject: [PATCH] signal: quote the triggering message in replies
+Subject: [PATCH 2/6] signal: quote the triggering message in replies
  (extra.quote_replies)
 
 Send replies as real Signal quote-replies.
@@ -16,13 +16,13 @@ send is retried without the quote so the reply is never lost.
 Inbound messages now set MessageEvent.message_id (the Signal timestamp) as
 the reply anchor. Env fallback: SIGNAL_QUOTE_REPLIES.
 ---
- plugins/platforms/signal/adapter.py                |  68 ++++++++++
+ plugins/platforms/signal/adapter.py        |  68 ++++++++++
  tests/gateway/test_signal_quote_replies.py | 143 +++++++++++++++++++++
  2 files changed, 211 insertions(+)
  create mode 100644 tests/gateway/test_signal_quote_replies.py
 
 diff --git a/plugins/platforms/signal/adapter.py b/plugins/platforms/signal/adapter.py
-index 11b83e655f..800f7e976d 100644
+index 1d26fc86a5..21a784e7aa 100644
 --- a/plugins/platforms/signal/adapter.py
 +++ b/plugins/platforms/signal/adapter.py
 @@ -63,6 +63,11 @@ _SKIP_IMAGE_LOG = {
@@ -56,7 +56,7 @@ index 11b83e655f..800f7e976d 100644
  def _is_signal_service_id(value: str) -> bool:
      """Return True if *value* already looks like a Signal service identifier (PNI:/u: prefix or UUID)."""
      if not value:
-@@ -201,6 +218,10 @@ class SignalAdapter(BasePlatformAdapter):
+@@ -203,6 +220,10 @@ class SignalAdapter(BasePlatformAdapter):
              extra.get("mention_patterns") if "mention_patterns" in extra else _sig_secret("SIGNAL_MENTION_PATTERNS", "") or None,
              log_prefix="signal", platform_label="Signal", logger_=logger)
          self.dm_allow_from = set(_parse_comma_list(_sig_secret("SIGNAL_ALLOWED_USERS", "*")))
@@ -67,7 +67,7 @@ index 11b83e655f..800f7e976d 100644
          self.client: Optional[httpx.AsyncClient] = None
          self._sse_task: Optional[asyncio.Task] = None
          self._health_monitor_task: Optional[asyncio.Task] = None
-@@ -221,6 +242,11 @@ class SignalAdapter(BasePlatformAdapter):
+@@ -223,6 +244,11 @@ class SignalAdapter(BasePlatformAdapter):
          # replies to this bot are recognised after the echo was consumed.
          self._sent_message_timestamps: OrderedDict[str, None] = OrderedDict()
          self._max_sent_message_timestamps = 500
@@ -79,7 +79,7 @@ index 11b83e655f..800f7e976d 100644
          # Best-effort number↔ACI/PNI UUID mapping so sends can upgrade a number to the UUID signal-cli prefers.
          self._recipient_uuid_by_number: dict[str, str] = {}
          self._recipient_number_by_uuid: dict[str, str] = {}
-@@ -492,6 +518,8 @@ class SignalAdapter(BasePlatformAdapter):
+@@ -502,6 +528,8 @@ class SignalAdapter(BasePlatformAdapter):
          event = MessageEvent(
              source=source, text=text or "", message_type=msg_type, media_urls=media_urls,
              media_types=media_types, timestamp=timestamp,
@@ -88,7 +88,7 @@ index 11b83e655f..800f7e976d 100644
              raw_message={"sender": sender, "timestamp_ms": ts_ms, "quote": quote_data if quote_data else None},
              reply_to_message_id=reply_to_id, reply_to_text=quote_data.get("text"),
              reply_to_author_id=reply_to_author,
-@@ -499,6 +527,7 @@ class SignalAdapter(BasePlatformAdapter):
+@@ -509,6 +537,7 @@ class SignalAdapter(BasePlatformAdapter):
              reply_to_is_own_message=self._quote_references_own_message(reply_to_id, reply_to_author),
          )
          logger.debug("Signal: message from %s in %s: %s", redact_phone(sender), chat_id[:20], (text or "")[:50])
@@ -96,7 +96,7 @@ index 11b83e655f..800f7e976d 100644
          await self.handle_message(event)
  
      def _group_allowed(self, group_id: str) -> bool:
-@@ -535,6 +564,36 @@ class SignalAdapter(BasePlatformAdapter):
+@@ -545,6 +574,36 @@ class SignalAdapter(BasePlatformAdapter):
          return bool(acct) and (author == acct or author == self._recipient_uuid_by_number.get(acct)
                                 or self._recipient_number_by_uuid.get(author) == acct)
  
@@ -133,7 +133,7 @@ index 11b83e655f..800f7e976d 100644
      def _remember_sent_message_timestamp(self, timestamp: Any) -> None:
          """Keep a bounded cache of outbound Signal timestamps for quote matching."""
          if timestamp is None:
-@@ -718,9 +777,12 @@ class SignalAdapter(BasePlatformAdapter):
+@@ -728,9 +787,12 @@ class SignalAdapter(BasePlatformAdapter):
              return SendResult(success=True, message_id=None)
          base_params = await self._with_target({"account": self.account}, chat_id)
          chunks = self._split_signal_formatted_message(*markdown_to_signal(content), self.MAX_MESSAGE_LENGTH)
@@ -146,7 +146,7 @@ index 11b83e655f..800f7e976d 100644
              if len(text_styles) == 1:
                  params["textStyle"] = text_styles[0]
              elif text_styles:
-@@ -728,6 +790,12 @@ class SignalAdapter(BasePlatformAdapter):
+@@ -738,6 +800,12 @@ class SignalAdapter(BasePlatformAdapter):
              logger.info("[Signal] Sending response chunk %d/%d (%d chars) to %s", idx, len(chunks), len(plain_text),
                          chat_id)
              last_result, err = await self._rpc_send(params, "RPC send failed")
@@ -161,7 +161,7 @@ index 11b83e655f..800f7e976d 100644
          # No editable message identifier; message_id=None keeps the stream consumer on the non-edit path.
 diff --git a/tests/gateway/test_signal_quote_replies.py b/tests/gateway/test_signal_quote_replies.py
 new file mode 100644
-index 0000000000..c6711c791e
+index 0000000000..911c68f645
 --- /dev/null
 +++ b/tests/gateway/test_signal_quote_replies.py
 @@ -0,0 +1,143 @@

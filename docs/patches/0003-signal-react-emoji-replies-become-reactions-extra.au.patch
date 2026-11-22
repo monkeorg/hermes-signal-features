@@ -1,7 +1,7 @@
-From e5af7520467076f75d3db76d4a0234722c56e79a Mon Sep 17 00:00:00 2001
+From 234d90c51d47e84bb2245446428096c4496f6ccd Mon Sep 17 00:00:00 2001
 From: ZetOmega <70434161+ZetOmega@users.noreply.github.com>
 Date: Sat, 10 Oct 2026 17:33:05 +0200
-Subject: [PATCH] signal: [[react:<emoji>]] replies become reactions
+Subject: [PATCH 3/6] signal: [[react:<emoji>]] replies become reactions
  (extra.auto_react)
 
 Let the agent answer with a Signal reaction instead of (or besides) text.
@@ -16,13 +16,13 @@ not overwritten by the final check-mark/cross outcome reaction.
 
 Env fallback: SIGNAL_AUTO_REACT.
 ---
- plugins/platforms/signal/adapter.py             |  61 ++++++++++
- tests/gateway/test_signal_auto_react.py | 153 ++++++++++++++++++++++++
- 2 files changed, 214 insertions(+)
+ plugins/platforms/signal/adapter.py     |  61 ++++++++++
+ tests/gateway/test_signal_auto_react.py | 155 ++++++++++++++++++++++++
+ 2 files changed, 216 insertions(+)
  create mode 100644 tests/gateway/test_signal_auto_react.py
 
 diff --git a/plugins/platforms/signal/adapter.py b/plugins/platforms/signal/adapter.py
-index 800f7e976d..fa1f0e7d68 100644
+index 21a784e7aa..2464dc311b 100644
 --- a/plugins/platforms/signal/adapter.py
 +++ b/plugins/platforms/signal/adapter.py
 @@ -9,6 +9,7 @@ import json
@@ -64,7 +64,7 @@ index 800f7e976d..fa1f0e7d68 100644
  def _is_signal_service_id(value: str) -> bool:
      """Return True if *value* already looks like a Signal service identifier (PNI:/u: prefix or UUID)."""
      if not value:
-@@ -222,6 +240,10 @@ class SignalAdapter(BasePlatformAdapter):
+@@ -224,6 +242,10 @@ class SignalAdapter(BasePlatformAdapter):
          # the reply answers an older message than the chat's latest; "always"; "never".
          self.quote_replies = _parse_quote_policy(
              extra["quote_replies"] if "quote_replies" in extra else _sig_secret("SIGNAL_QUOTE_REPLIES", "") or None)
@@ -75,7 +75,7 @@ index 800f7e976d..fa1f0e7d68 100644
          self.client: Optional[httpx.AsyncClient] = None
          self._sse_task: Optional[asyncio.Task] = None
          self._health_monitor_task: Optional[asyncio.Task] = None
-@@ -247,6 +269,8 @@ class SignalAdapter(BasePlatformAdapter):
+@@ -249,6 +271,8 @@ class SignalAdapter(BasePlatformAdapter):
          self._inbound_by_ts: OrderedDict[str, tuple[str, str]] = OrderedDict()
          self._max_inbound_by_ts = 512
          self._last_inbound_ts_by_chat: dict[str, str] = {}
@@ -84,7 +84,7 @@ index 800f7e976d..fa1f0e7d68 100644
          # Best-effort number↔ACI/PNI UUID mapping so sends can upgrade a number to the UUID signal-cli prefers.
          self._recipient_uuid_by_number: dict[str, str] = {}
          self._recipient_number_by_uuid: dict[str, str] = {}
-@@ -773,6 +797,13 @@ class SignalAdapter(BasePlatformAdapter):
+@@ -783,6 +807,13 @@ class SignalAdapter(BasePlatformAdapter):
                     metadata: Optional[dict[str, Any]] = None) -> SendResult:
          """Send a text message with native Signal formatting."""
          await self._stop_typing_indicator(chat_id)
@@ -98,7 +98,7 @@ index 800f7e976d..fa1f0e7d68 100644
          if not content or not content.strip():
              return SendResult(success=True, message_id=None)
          base_params = await self._with_target({"account": self.account}, chat_id)
-@@ -1015,6 +1046,34 @@ class SignalAdapter(BasePlatformAdapter):
+@@ -1025,6 +1056,34 @@ class SignalAdapter(BasePlatformAdapter):
              logger.debug("Signal: sendReaction failed (chat=%s, emoji=%s)", chat_id[:20], emoji)
          return ok
  
@@ -133,21 +133,21 @@ index 800f7e976d..fa1f0e7d68 100644
      async def remove_reaction(self, chat_id: str, target_author: str, target_timestamp: int) -> bool:
          """Remove a reaction by sending an empty-string emoji."""
          return await self._send_reaction_rpc(chat_id, {
-@@ -1046,6 +1105,8 @@ class SignalAdapter(BasePlatformAdapter):
+@@ -1065,6 +1124,8 @@ class SignalAdapter(BasePlatformAdapter):
              return
          if not (target := self._extract_reaction_target(event)):
              return
 +        if (event.source.chat_id, str(target[1])) in self._agent_reacted:
 +            return  # the agent's own reaction replaced the 👀; a ✅ would overwrite it
          await self.remove_reaction(event.source.chat_id, *target)
-         if emoji := _OUTCOME_REACTION.get(outcome):
+         if self._reactions_enabled(event) and (emoji := _OUTCOME_REACTION.get(outcome)):
              await self.send_reaction(event.source.chat_id, emoji, *target)
 diff --git a/tests/gateway/test_signal_auto_react.py b/tests/gateway/test_signal_auto_react.py
 new file mode 100644
-index 0000000000..81c55dce7a
+index 0000000000..2582a10f0f
 --- /dev/null
 +++ b/tests/gateway/test_signal_auto_react.py
-@@ -0,0 +1,153 @@
+@@ -0,0 +1,155 @@
 +"""Tests for agent reactions instead of text (platforms.signal.extra.auto_react, ``[[react:<emoji>]]``)."""
 +import pytest
 +
@@ -279,8 +279,10 @@ index 0000000000..81c55dce7a
 +class TestCompletionSwap:
 +    def _event(self, adapter, chat_id, ts):
 +        source = adapter.build_source(chat_id=chat_id, chat_type="dm", user_id=DM, user_name="T")
-+        return MessageEvent(source=source, text="x", message_id=str(ts),
-+                            raw_message={"sender": DM, "timestamp_ms": ts})
++        event = MessageEvent(source=source, text="x", message_id=str(ts),
++                             raw_message={"sender": DM, "timestamp_ms": ts})
++        event._signal_eyes_sent = True  # the swap only runs for a 👀 actually sent (upstream >= v0.23.3)
++        return event
 +
 +    @pytest.mark.asyncio
 +    async def test_checkmark_does_not_overwrite_agent_reaction(self, monkeypatch):
