@@ -29,7 +29,7 @@ index 36621588de..1d26fc86a5 100644
 +from gateway.platforms.helpers import redact_phone, compile_mention_patterns
  from gateway.platforms.helpers import cancel_task
  from gateway.platforms.media_cache import mime_for_ext
- from tools.audio_container import CONTAINER_TO_EXT, sniff_container
+ from speech.audio_container import CONTAINER_TO_EXT, sniff_container
 @@ -197,6 +197,11 @@ class SignalAdapter(BasePlatformAdapter):
          _rm_cfg = extra.get("require_mention")
          self.require_mention = (bool(_rm_cfg) if _rm_cfg is not None
